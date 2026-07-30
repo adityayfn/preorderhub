@@ -1,0 +1,171 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum ProductStatus {
+  ACTIVE
+  CLOSED
+}
+
+enum PaymentMode {
+  FULL_ONLY
+  FULL_OR_DP
+}
+
+enum PaymentStatus {
+  PENDING
+  PARTIAL
+  PAID
+  REJECTED
+}
+
+enum OrderStatus {
+  WAITING_PAYMENT
+  WAITING_SETTLEMENT
+  PRODUCTION
+  READY
+  SHIPPING
+  COMPLETED
+  CANCELLED
+}
+
+enum TransactionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id        String     @id @default(cuid())
+  name      String
+  email     String     @unique
+  password  String
+
+  role       UserRole   @default(ADMIN)
+  status     UserStatus @default(ACTIVE)
+
+  products   Product[]
+
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  userId      String
+
+  title       String
+  slug        String   @unique
+  description String?  @db.Text
+
+  price       Int
+
+  image       String?
+
+  paymentMode PaymentMode @default(FULL_ONLY)
+  dpPercent   Int?
+
+  deadline    DateTime
+
+  bankName    String
+  bankAccount String
+  bankOwner   String
+
+  status      ProductStatus @default(ACTIVE)
+
+  user         User           @relation(fields: [userId], references: [id])
+  sizes        ProductSize[]
+  colors       ProductColor[]
+  orders       Order[]
+
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model ProductSize {
+  id         String   @id @default(cuid())
+  productId  String
+
+  name       String
+
+  product    Product  @relation(fields: [productId], references: [id])
+
+  createdAt  DateTime @default(now())
+}
+
+model ProductColor {
+  id         String   @id @default(cuid())
+  productId  String
+
+  name       String
+
+  product    Product  @relation(fields: [productId], references: [id])
+
+  createdAt  DateTime @default(now())
+}
+
+model Order {
+  id               String         @id @default(cuid())
+
+  invoiceNumber    String         @unique
+
+  productId         String
+
+  customerName      String
+  customerPhone     String
+  customerAddress   String         @db.Text
+
+  size              String
+  color             String?
+
+  quantity          Int
+
+  subtotal          Int
+  shippingCost      Int            @default(0)
+
+  totalAmount       Int
+
+  paidAmount        Int            @default(0)
+  remainingAmount   Int
+
+  paymentStatus     PaymentStatus  @default(PENDING)
+  orderStatus       OrderStatus    @default(WAITING_PAYMENT)
+
+  product           Product        @relation(fields: [productId], references: [id])
+  payments          Payment[]
+
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+}
+
+model Payment {
+  id            String              @id @default(cuid())
+
+  orderId        String
+
+  amount         Int
+
+  proofImage     String?
+
+  status         TransactionStatus  @default(PENDING)
+
+  order          Order              @relation(fields: [orderId], references: [id])
+
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+}
