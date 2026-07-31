@@ -186,7 +186,7 @@
             target="_blank"
             class="mt-5 inline-flex rounded-2xl bg-green-600 px-5 py-3 font-semibold text-white transition hover:bg-green-700"
           >
-            Hubungi Admin
+            Hubungi Seller
           </a>
         </div>
       </div>
@@ -259,7 +259,7 @@ const remainingAmount = computed(() => {
 
 const paymentMethodLabel = computed(() => {
   if (!order.value?.product) return "Full Payment"
-  if (order.value.product.paymentMode === "FULL_ONLY") return "Full Payment"
+  if (order.value.product.paymentMode === "FULL_PAYMENT") return "Full Payment"
   return paymentDueAmount.value >= order.value.totalAmount
     ? "Full Payment"
     : "DP"
