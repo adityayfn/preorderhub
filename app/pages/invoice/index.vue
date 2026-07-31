@@ -76,6 +76,7 @@
             :bank-account="order.product?.bankAccount ?? ''"
             :bank-name="order.product?.bankName ?? ''"
             :bank-owner="order.product?.bankOwner ?? ''"
+            :whatsapp="order.product?.user?.whatsapp"
           />
         </div>
 
@@ -186,7 +187,7 @@
             target="_blank"
             class="mt-5 inline-flex rounded-2xl bg-green-600 px-5 py-3 font-semibold text-white transition hover:bg-green-700"
           >
-            Hubungi Seller
+            Hubungi Penjual
           </a>
         </div>
       </div>

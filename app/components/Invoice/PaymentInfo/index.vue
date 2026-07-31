@@ -19,12 +19,13 @@
         }}</span>
       </div>
       <div class="flex items-center justify-center">
-        <button
-          class="p-2 bg-green-500 rounded-xl text-white font-semibold hover:bg-green-600 cursor-pointer flex items-center justify-between gap-2"
+        <a
+          :href="`https://wa.me/${props.whatsapp}`"
+          target="_blank"
+          class="mt-5 inline-flex rounded-2xl bg-green-600 px-5 py-3 font-semibold text-white transition hover:bg-green-700"
         >
-          <Icon name="uil:whatsapp" size="20" />
           Hubungi Penjual
-        </button>
+        </a>
       </div>
     </div>
   </div>
@@ -34,6 +35,7 @@ const props = defineProps<{
   bankOwner: string
   bankName: string
   bankAccount: string
+  whatsapp: string | null
 }>()
 </script>
 <style lang=""></style>
