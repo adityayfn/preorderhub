@@ -15,16 +15,10 @@
       <nav class="flex flex-1 flex-col gap-2">
         <NuxtLink
           to="/dashboard"
-          :class="navBaseClass"
-          :exact-active-class="navActiveClass"
-        >
-          <Icon name="heroicons:user-circle" class="h-5 w-5" /> Profil
-        </NuxtLink>
-        <NuxtLink
-          to="/dashboard/overview"
           @click="isMobileMenuOpen = false"
           :class="navBaseClass"
           :active-class="navActiveClass"
+          :exact-active-class="navActiveClass"
         >
           <Icon name="heroicons:chart-pie" class="h-5 w-5" /> Overview
         </NuxtLink>
@@ -51,6 +45,13 @@
           :active-class="navActiveClass"
         >
           <Icon name="heroicons:book-open" class="h-5 w-5" /> Laporan Vendor
+        </NuxtLink>
+        <NuxtLink
+          to="/dashboard/profile"
+          :class="navBaseClass"
+          :active-class="navActiveClass"
+        >
+          <Icon name="heroicons:user-circle" class="h-5 w-5" /> Profil
         </NuxtLink>
       </nav>
 
@@ -95,16 +96,8 @@
             to="/dashboard"
             @click="isMobileMenuOpen = false"
             :class="navBaseClass"
-            :exact-active-class="navActiveClass"
-          >
-            <Icon name="heroicons:user-circle" class="h-5 w-5" /> Profil
-          </NuxtLink>
-
-          <NuxtLink
-            to="/dashboard/overview"
-            @click="isMobileMenuOpen = false"
-            :class="navBaseClass"
             :active-class="navActiveClass"
+            :exact-active-class="navActiveClass"
           >
             <Icon name="heroicons:chart-pie" class="h-5 w-5" /> Overview
           </NuxtLink>
@@ -133,6 +126,14 @@
             :active-class="navActiveClass"
           >
             <Icon name="heroicons:book-open" class="h-5 w-5" /> Laporan Vendor
+          </NuxtLink>
+          <NuxtLink
+            to="/dashboard/profile"
+            @click="isMobileMenuOpen = false"
+            :class="navBaseClass"
+            :active-class="navActiveClass"
+          >
+            <Icon name="heroicons:user-circle" class="h-5 w-5" /> Profil
           </NuxtLink>
         </nav>
 
