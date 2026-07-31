@@ -90,9 +90,79 @@
               </span>
             </div>
 
-            <!-- Bagian bawah: Angka (Otomatis sejajar rata bawah) -->
+            <!-- Bagian bawah: Angka -->
             <p class="text-2xl font-bold text-slate-900 mt-3">{{ count }}</p>
           </div>
+        </div>
+      </div>
+
+      <!-- 🕒 PESANAN TERBARU (LATEST ORDERS) -->
+      <div class="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h3 class="text-base font-semibold text-slate-900">
+              Pesanan Terakhir
+            </h3>
+            <p class="mt-1 text-sm text-slate-500">
+              Daftar pesanan terakhir yang masuk ke sistem.
+            </p>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm text-slate-600">
+            <thead class="bg-slate-50 text-slate-700 uppercase text-xs">
+              <tr>
+                <th class="p-3 rounded-l-xl">Invoice</th>
+                <th class="p-3">Pemesan</th>
+                <th class="p-3">Produk</th>
+                <th class="p-3">Total</th>
+                <th class="p-3">Status</th>
+                <th class="p-3 rounded-r-xl">Waktu</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr
+                v-for="order in (summary.latestOrders || []).slice(0, 5)"
+                :key="order.id"
+                class="hover:bg-slate-50/50 transition"
+              >
+                <td class="p-3 font-semibold text-slate-900">
+                  #{{ order.invoiceNumber }}
+                </td>
+                <td class="p-3 font-medium text-slate-800">
+                  {{ order.customerName }}
+                </td>
+                <td class="p-3 text-slate-600">
+                  {{ order.product?.title || "Produk" }}
+                  <span class="text-xs text-slate-400"
+                    >({{ order.quantity }} pcs)</span
+                  >
+                </td>
+                <td class="p-3 font-semibold text-blue-600">
+                  Rp {{ order.totalAmount.toLocaleString("id-ID") }}
+                </td>
+                <td class="p-3">
+                  <span
+                    class="inline-block px-2.5 py-1 rounded-full text-xs font-semibold uppercase"
+                    :class="getOrderStatusBadgeClass(order.orderStatus)"
+                  >
+                    {{ order.orderStatus }}
+                  </span>
+                </td>
+                <td class="p-3 text-xs text-slate-400">
+                  {{ formatDate(order.createdAt) }}
+                </td>
+              </tr>
+
+              <!-- Jika belum ada pesanan -->
+              <tr v-if="!summary.latestOrders?.length">
+                <td colspan="6" class="p-8 text-center text-slate-400">
+                  Belum ada pesanan terbaru.
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -102,20 +172,17 @@
 <script setup lang="ts">
 const { $supabase } = useNuxtApp()
 
-// Mengambil data dari endpoint backend yang baru dibuat
-// Gunakan useAsyncData + $fetch untuk menyertakan token otorisasi
+// Mengambil data dari endpoint backend
 const {
   data: response,
   pending,
   refresh,
 } = await useAsyncData("dashboard-summary", async () => {
-  // 1. Ambil token session Supabase yang sedang login
   const {
     data: { session },
   } = await $supabase.auth.getSession()
   const token = session?.access_token
 
-  // 2. Panggil API summary dengan header Authorization
   return await $fetch("/api/dashboard/reports/summary", {
     method: "GET",
     headers: {
@@ -124,8 +191,16 @@ const {
   })
 })
 
-// Ambil bagian data object-nya
 const summary = computed(() => response.value?.data)
+
+// Helper untuk format tanggal
+const formatDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  })
+}
 
 // Helper untuk mempercantik nama label status di UI
 const formatStatusName = (status: string) => {
@@ -140,7 +215,7 @@ const formatStatusName = (status: string) => {
   return mapping[status] || status
 }
 
-// Helper warna badge untuk tiap status
+// Helper warna badge untuk grid breakdown status atas
 const getStatusBadgeClass = (status: string) => {
   switch (status) {
     case "pending":
@@ -154,6 +229,26 @@ const getStatusBadgeClass = (status: string) => {
     case "completed":
       return "bg-emerald-100 text-emerald-700"
     case "cancelled":
+      return "bg-rose-100 text-rose-700"
+    default:
+      return "bg-slate-100 text-slate-700"
+  }
+}
+
+// Helper warna badge untuk tabel status order di latest orders
+const getOrderStatusBadgeClass = (status: string) => {
+  switch (status) {
+    case "WAITING_PAYMENT":
+      return "bg-amber-100 text-amber-700"
+    case "PRODUCTION":
+      return "bg-blue-100 text-blue-700"
+    case "READY":
+      return "bg-indigo-100 text-indigo-700"
+    case "SHIPPING":
+      return "bg-purple-100 text-purple-700"
+    case "COMPLETED":
+      return "bg-emerald-100 text-emerald-700"
+    case "CANCELLED":
       return "bg-rose-100 text-rose-700"
     default:
       return "bg-slate-100 text-slate-700"
