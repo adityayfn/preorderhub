@@ -59,7 +59,7 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  if (product.paymentMode === "FULL_ONLY" && paymentType !== "FULL") {
+  if (product.paymentMode === "FULL_PAYMENT" && paymentType !== "FULL") {
     throw createError({
       statusCode: 400,
       statusMessage: "Metode pembayaran tidak valid",
@@ -68,7 +68,7 @@ export default defineEventHandler(async (event) => {
   }
 
   if (
-    product.paymentMode === "FULL_OR_DP" &&
+    product.paymentMode === "DOWN_PAYMENT" &&
     !["FULL", "DP"].includes(paymentType)
   ) {
     throw createError({
