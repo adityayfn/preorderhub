@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js"
-import prisma from "~~/lib/prisma" // 👈 1. Import Prisma
+import prisma from "~~/lib/prisma"
 
 export default defineEventHandler(async (event) => {
   // 1. Ambil token dari Header
@@ -13,12 +13,12 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  // 2. Ambil password baru dari body
-  const { password } = await readBody(event)
-  if (!password || password.length < 6) {
+  // 2. Ambil nama baru dari body (bukan password)
+  const { name } = await readBody(event)
+  if (!name || name.trim().length === 0) {
     throw createError({
       statusCode: 400,
-      statusMessage: "Password minimal 6 karakter",
+      statusMessage: "Nama tidak boleh kosong",
     })
   }
 
@@ -46,10 +46,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  // 🛑 4. CEK STATUS USER KE DATABASE (Pastikan tidak disuspend)
+  // 4. CEK STATUS USER KE DATABASE (Pastikan tidak disuspend)
   const dbUser = await prisma.user.findUnique({
     where: { email: user.email },
-    select: { status: true },
+    select: { id: true, status: true },
   })
 
   if (!dbUser || dbUser.status === "SUSPENDED") {
@@ -59,39 +59,26 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  // 5. Buat client menggunakan SERVICE ROLE KEY (Admin) khusus untuk mengeksekusi update password
-  const supabaseAdmin = createClient(
-    config.public.supabaseUrl,
-    config.supabaseServiceKey,
-    {
-      auth: { persistSession: false },
-    },
-  )
-
   try {
-    // 6. Update password user secara langsung menggunakan ID-nya
-    const { error: updateError } =
-      await supabaseAdmin.auth.admin.updateUserById(user.id, {
-        password: password,
-      })
-
-    if (updateError) {
-      throw createError({ statusCode: 400, statusMessage: updateError.message })
-    }
+    // 5. Update nama user di database Prisma Anda berdasarkan email/id
+    await prisma.user.update({
+      where: { email: user.email },
+      data: { name: name.trim() },
+    })
 
     return {
       success: true,
-      message: "Password berhasil diperbarui",
+      message: "Nama berhasil diperbarui",
     }
   } catch (error: any) {
-    // Pastikan error 403 diteruskan dengan benar ke client
     if (error?.statusCode === 403) {
       throw error
     }
 
     throw createError({
       statusCode: error.statusCode || 500,
-      statusMessage: error.statusMessage || "Terjadi kesalahan server",
+      statusMessage:
+        error.statusMessage || "Terjadi kesalahan server saat memperbarui nama",
     })
   }
 })
