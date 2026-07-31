@@ -25,14 +25,40 @@
               v-model="invoiceInput"
               type="text"
               placeholder="Contoh: PO-20260731-0000"
+              @keyup.enter="handleCheckInvoice"
               class="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm outline-none ring-0 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
             />
+
+            <!-- 🎨 TOMBOL DENGAN UX LOADING & INTERACTIVE STATE -->
             <button
               @click="handleCheckInvoice"
               type="button"
-              class="rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-md transition hover:from-blue-700 hover:to-indigo-700"
+              :disabled="isLoading || !invoiceInput?.trim()"
+              class="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-md transition-all duration-200 hover:from-blue-700 hover:to-indigo-700 hover:shadow-lg active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer sm:w-auto w-full"
             >
-              Cek Status
+              <!-- Icon Spinner saat Loading -->
+              <svg
+                v-if="isLoading"
+                class="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                <circle
+                  class="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  stroke-width="4"
+                ></circle>
+                <path
+                  class="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                ></path>
+              </svg>
+
+              <span>{{ isLoading ? "Mencari..." : "Cek Status" }}</span>
             </button>
           </div>
 
@@ -48,15 +74,19 @@
 <script setup lang="ts">
 import { ref } from "vue"
 
-const invoiceInput = ref()
+const invoiceInput = ref("")
+const isLoading = ref(false)
 
 const handleCheckInvoice = () => {
-  const cleanInvoice = invoiceInput.value.trim()
+  const cleanInvoice = invoiceInput.value?.trim()
   if (!cleanInvoice) return
 
+  isLoading.value = true
   const formattedInvoice = cleanInvoice.replace(/^#/, "")
 
-  // Arahkan ke halaman /invoice dengan query parameter
-  navigateTo(`/invoice?invoice=${formattedInvoice}`)
+  // Berikan sedikit jeda animasi (misal 500ms) agar transisi loading terasa natural oleh user
+  setTimeout(() => {
+    navigateTo(`/invoice?invoice=${formattedInvoice}`)
+  }, 500)
 }
 </script>
