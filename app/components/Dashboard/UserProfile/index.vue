@@ -7,6 +7,12 @@
       </p>
     </div>
     <div class="rounded-2xl bg-slate-50 p-4">
+      <p class="text-sm text-slate-500">Whatsapp</p>
+      <p class="mt-1 font-semibold text-slate-900">
+        {{ props.user?.whatsapp }}
+      </p>
+    </div>
+    <div class="rounded-2xl bg-slate-50 p-4">
       <p class="text-sm text-slate-500">Email</p>
       <p class="mt-1 font-semibold text-slate-900">
         {{ props.user?.email }}
