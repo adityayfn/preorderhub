@@ -29,16 +29,6 @@
           <!-- Content -->
           <div class="flex flex-col justify-between">
             <div>
-              <span
-                class="rounded-full bg-emerald-100 px-4 py-2 text-sm font-semibold text-emerald-700"
-              >
-                {{
-                  productBySlug?.status === "ACTIVE"
-                    ? "Pre-order Aktif"
-                    : "Pre-order Ditutup"
-                }}
-              </span>
-
               <h1 class="mt-5 text-4xl font-bold text-slate-900">
                 {{ productBySlug?.title }}
               </h1>
