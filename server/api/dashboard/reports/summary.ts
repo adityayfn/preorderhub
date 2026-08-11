@@ -21,6 +21,7 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 401, statusMessage: "Sesi tidak valid" })
     }
 
+    // Ambil data user & ID produknya secara bersamaan (Paralel) untuk efisiensi
     const dbUser = await prisma.user.findUnique({
       where: { email: user.email },
       select: { id: true, status: true, role: true },
@@ -33,70 +34,113 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    // 🛑 2. AMBIL ID PRODUK MILIK SELLER INI (Kecuali Super Admin)
-    const productWhere: any = {}
-    if (dbUser.role !== "SUPER_ADMIN") {
-      productWhere.userId = dbUser.id
-    }
+    // 🛑 2. TENTUKAN FILTER PRODUK (Kecuali Super Admin)
+    const productWhere =
+      dbUser.role === "SUPER_ADMIN" ? {} : { userId: dbUser.id }
 
+    // Ambil ID produk milik seller dalam bentuk array of strings langsung
     const sellerProducts = await prisma.product.findMany({
       where: productWhere,
       select: { id: true },
     })
-
     const sellerProductIds = sellerProducts.map((p) => p.id)
 
-    // 🛑 3. AMBIL HANYA ORDER DARI PRODUK MILIK SELLER TERSEBUT + TAMBAHKAN LATEST ORDERS
-    const orders = await prisma.order.findMany({
+    // Jika seller belum punya produk sama sekali, langsung return 0 agar tidak error query kosong
+    if (sellerProductIds.length === 0) {
+      return {
+        success: true,
+        data: {
+          totalOrders: 0,
+          totalQuantity: 0,
+          totalRevenue: 0,
+          totalUnpaid: 0,
+          statusBreakdown: {
+            pending: 0,
+            production: 0,
+            ready: 0,
+            shipping: 0,
+            completed: 0,
+            cancelled: 0,
+          },
+          latestOrders: [],
+        },
+      }
+    }
+
+    const orderFilter = { productId: { in: sellerProductIds } }
+
+    // 🛑 3. JALANKAN QUERY DATABASE SECARA PARALEL (Agregasi & Ambil 5 Data Terbaru)
+    // Ini membuat database menghitung langsung secara native, jauh lebih cepat!
+    const [aggregations, statusGroups, latestOrders, totalOrdersCount] =
+      await Promise.all([
+        // A. Hitung total quantity terjual dan total revenue via database aggregate
+        prisma.order.aggregate({
+          where: orderFilter,
+          _sum: {
+            quantity: true,
+            totalAmount: true,
+            remainingAmount: true,
+          },
+        }),
+
+        // B. Hitung breakdown status langsung dikelompokkan oleh database
+        prisma.order.groupBy({
+          by: ["orderStatus"],
+          where: orderFilter,
+          _count: {
+            orderStatus: true,
+          },
+        }),
+
+        // C. Ambil tepat 5 order terbaru saja (Batasi data sejak awal query)
+        prisma.order.findMany({
+          where: orderFilter,
+          include: { product: true },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+        }),
+
+        // D. Hitung total keseluruhan order
+        prisma.order.count({
+          where: orderFilter,
+        }),
+      ])
+
+    // E. Hitung total sisa tagihan (belum lunas) untuk order yang paymentStatus !== 'PAID'
+    const unpaidAggregation = await prisma.order.aggregate({
       where: {
-        productId: { in: sellerProductIds },
+        ...orderFilter,
+        paymentStatus: { not: "PAID" },
       },
-      include: {
-        product: true,
-      },
-      orderBy: {
-        createdAt: "desc",
+      _sum: {
+        remainingAmount: true,
       },
     })
 
-    const totalOrders = orders.length
+    // Mapping hasil breakdown status dari database ke format object UI Anda
+    const statusMap: Record<string, number> = {}
+    statusGroups.forEach((group) => {
+      statusMap[group.orderStatus] = group._count.orderStatus
+    })
 
-    // Hitung Total Produk Terjual (akumulasi dari field quantity)
-    const totalQuantity = orders.reduce((acc, order) => acc + order.quantity, 0)
-
-    // Hitung Total Nilai Order (akumulasi dari totalAmount)
-    const totalRevenue = orders.reduce(
-      (acc, order) => acc + order.totalAmount,
-      0,
-    )
-
-    // Hitung Belum Lunas
-    const totalUnpaid = orders
-      .filter((order) => order.paymentStatus !== "PAID")
-      .reduce((acc, order) => acc + order.remainingAmount, 0)
-
-    // Breakdown Status Order
     const statusBreakdown = {
-      pending: orders.filter((o) => o.orderStatus === "WAITING_PAYMENT").length,
-      production: orders.filter((o) => o.orderStatus === "PRODUCTION").length,
-      ready: orders.filter((o) => o.orderStatus === "READY").length,
-      shipping: orders.filter((o) => o.orderStatus === "SHIPPING").length,
-      completed: orders.filter((o) => o.orderStatus === "COMPLETED").length,
-      cancelled: orders.filter((o) => o.orderStatus === "CANCELLED").length,
+      pending: statusMap["WAITING_PAYMENT"] || 0,
+      production: statusMap["PRODUCTION"] || 0,
+      ready: statusMap["READY"] || 0,
+      shipping: statusMap["SHIPPING"] || 0,
+      completed: statusMap["COMPLETED"] || 0,
+      cancelled: statusMap["CANCELLED"] || 0,
     }
-
-    // 🛑 4. AMBIL 5 ORDER TERBARU UNTUK FITUR LATEST ORDER DI DASHBOARD
-    const latestOrders = orders.slice(0, 5)
 
     return {
       success: true,
       data: {
-        totalOrders,
-        totalQuantity,
-        totalRevenue,
-        totalUnpaid,
+        totalOrders: totalOrdersCount,
+        totalQuantity: aggregations._sum.quantity || 0,
+        totalRevenue: aggregations._sum.totalAmount || 0,
+        totalUnpaid: unpaidAggregation._sum.remainingAmount || 0,
         statusBreakdown,
-        latestOrders, // Dikirim agar bisa langsung dipakai di halaman overview
+        latestOrders,
       },
     }
   } catch (error: any) {
