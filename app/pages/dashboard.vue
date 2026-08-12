@@ -56,7 +56,11 @@
       </nav>
 
       <div class="mt-auto border-t border-slate-100 pt-4">
-        <button @click="handleLogout" :class="navLogoutClass">
+        <button
+          @click="handleLogout"
+          :class="navLogoutClass"
+          class="cursor-pointer"
+        >
           <Icon name="heroicons:arrow-left-on-rectangle" class="h-5 w-5" />
           Keluar
         </button>
@@ -138,7 +142,11 @@
         </nav>
 
         <div class="mt-auto border-t border-slate-100 pt-4">
-          <button @click="handleLogout" :class="navLogoutClass">
+          <button
+            @click="handleLogout"
+            :class="navLogoutClass"
+            class="cursor-pointer"
+          >
             <Icon name="heroicons:arrow-left-on-rectangle" class="h-5 w-5" />
             Keluar
           </button>
