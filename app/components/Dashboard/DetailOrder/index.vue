@@ -51,7 +51,7 @@
           <div class="flex items-center justify-between">
             <span>Produk</span>
             <span class="font-semibold text-slate-900">
-              {{ props.order.product.title }}
+              {{ props.order.productTitle }}
             </span>
           </div>
           <div class="flex items-center justify-between">
@@ -132,10 +132,10 @@
         >
           Bukti Pembayaran
         </p>
-        <div v-if="currentPayment?.proofImage" class="mt-4 space-y-3">
+        <div v-if="paymentWithProof?.proofImage" class="mt-4 space-y-3">
           <div class="rounded-2xl border border-slate-200 p-3">
             <div class="flex items-center justify-between">
-              <span class="text-sm font-semibold text-slate-900">
+              <span class="text-sm font-semibold uppercase text-slate-900">
                 {{ paymentWithProof.status }}
               </span>
               <span class="text-sm text-slate-500">
@@ -145,23 +145,108 @@
             <img
               :src="paymentWithProof.proofImage"
               alt="Bukti transfer"
-              class="mt-3 h-full w-full rounded-2xl border border-slate-200"
+              class="mt-3 h-full w-full rounded-2xl border border-slate-200 object-cover"
             />
+
+            <!-- Tombol Aksi Verifikasi dengan UX Modern -->
             <div
-              class="mt-3 flex gap-2"
-              v-if="paymentWithProof.status === 'PENDING'"
+              class="mt-4 flex gap-3"
+              v-if="paymentWithProof.status?.toUpperCase() === 'PENDING'"
             >
+              <!-- Tombol Approve -->
               <button
-                class="rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                type="button"
+                class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-emerald-700 hover:shadow active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                :disabled="props.isSubmitting"
                 @click="emit('verify-payment', paymentWithProof.id, 'APPROVED')"
               >
-                Approve
+                <!-- Spinner Loading -->
+                <svg
+                  v-if="loadingAction === 'APPROVED'"
+                  class="h-4 w-4 animate-spin text-white"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <circle
+                    class="opacity-25"
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    stroke-width="4"
+                  ></circle>
+                  <path
+                    class="opacity-75"
+                    fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                  ></path>
+                </svg>
+                <!-- Ikon Centang Standar -->
+                <svg
+                  v-else
+                  class="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M5 13l4 4L19 7"
+                  ></path>
+                </svg>
+                <span>{{
+                  loadingAction === "APPROVED" ? "Memproses..." : "Approve"
+                }}</span>
               </button>
+
+              <!-- Tombol Reject -->
               <button
-                class="rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-rose-700"
+                type="button"
+                class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-rose-700 hover:shadow active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                :disabled="props.isSubmitting"
                 @click="emit('verify-payment', paymentWithProof.id, 'REJECTED')"
               >
-                Reject
+                <!-- Spinner Loading -->
+                <svg
+                  v-if="loadingAction === 'REJECTED'"
+                  class="h-4 w-4 animate-spin text-white"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <circle
+                    class="opacity-25"
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    stroke-width="4"
+                  ></circle>
+                  <path
+                    class="opacity-75"
+                    fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                  ></path>
+                </svg>
+                <!-- Ikon Silang Standar -->
+                <svg
+                  v-else
+                  class="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M6 18L18 6M6 6l12 12"
+                  ></path>
+                </svg>
+                <span>{{
+                  loadingAction === "REJECTED" ? "Memproses..." : "Reject"
+                }}</span>
               </button>
             </div>
           </div>
@@ -173,6 +258,7 @@
     </div>
   </div>
 </template>
+
 <script setup lang="ts">
 import type { Prisma } from "@prisma/client"
 
@@ -185,6 +271,8 @@ type OrderWithRelations = Prisma.OrderGetPayload<{
 
 const props = defineProps<{
   order: OrderWithRelations
+  isSubmitting?: boolean
+  loadingAction?: "APPROVED" | "REJECTED" | null
 }>()
 
 const emit = defineEmits<{
@@ -196,11 +284,13 @@ const emit = defineEmits<{
   ): void
 }>()
 
-const paymentWithProof = computed(() =>
-  props.order.payments?.find((payment) => payment.proofImage),
-)
+const paymentWithProof = computed(() => {
+  return props.order.payments?.find((payment) => payment.proofImage) ?? null
+})
+
 const currentPayment = computed(() => {
   return props.order.payments[0] ?? null
 })
 </script>
+
 <style lang=""></style>
