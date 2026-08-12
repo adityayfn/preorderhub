@@ -224,6 +224,8 @@
     >
       <DashboardDetailOrder
         :order="selectedOrder"
+        :is-submitting="isSubmitting"
+        :loading-action="loadingAction"
         @close="selectedOrder = null"
         @verifyPayment="verifyPayment"
       />
@@ -255,7 +257,6 @@ const loadOrders = async () => {
       },
     )
     orders.value = res.data || []
-    console.log(res.data)
   } catch (error) {
     console.error("Gagal memuat orders:", error)
   } finally {
@@ -318,11 +319,18 @@ const updateOrderStatus = async (orderId: string, newStatus: string) => {
   }
 }
 
+const isSubmitting = ref(false)
+const loadingAction = ref<"APPROVED" | "REJECTED" | null>(null)
+
 const verifyPayment = async (
   paymentId: string,
   status: "APPROVED" | "REJECTED",
 ) => {
   if (!selectedOrder.value) return
+
+  // 1. Nyalakan loading khusus untuk status (APPROVED/REJECTED) yang dipilih
+  isSubmitting.value = true
+  loadingAction.value = status
 
   try {
     await $fetch(
@@ -356,6 +364,10 @@ const verifyPayment = async (
   } catch (error) {
     console.error(error)
     showAlert("error", "Gagal verifikasi", "Silakan coba lagi.")
+  } finally {
+    // 2. Matikan loading setelah seluruh proses selesai
+    isSubmitting.value = false
+    loadingAction.value = null
   }
 }
 
