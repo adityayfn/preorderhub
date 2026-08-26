@@ -158,7 +158,7 @@
                 type="button"
                 class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-emerald-700 hover:shadow active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="props.isSubmitting"
-                @click="emit('verify-payment', paymentWithProof.id, 'APPROVED')"
+                @click="openVerificationModal('APPROVED')"
               >
                 <!-- Spinner Loading -->
                 <svg
@@ -206,7 +206,7 @@
                 type="button"
                 class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all duration-200 hover:bg-rose-700 hover:shadow active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="props.isSubmitting"
-                @click="emit('verify-payment', paymentWithProof.id, 'REJECTED')"
+                @click="openVerificationModal('REJECTED')"
               >
                 <!-- Spinner Loading -->
                 <svg
@@ -256,6 +256,15 @@
         </div>
       </div>
     </div>
+
+    <ConfirmationModal
+      v-model="isConfirmModalOpen"
+      :title="confirmationTitle"
+      :description="confirmationDescription"
+      :confirm-text="confirmationActionText"
+      :danger="selectedVerificationStatus === 'REJECTED'"
+      @confirm="confirmVerification"
+    />
   </div>
 </template>
 
@@ -282,7 +291,76 @@ const emit = defineEmits<{
     paymentId: string,
     status: "APPROVED" | "REJECTED",
   ): void
+  (e: "verifyPayment", paymentId: string, status: "APPROVED" | "REJECTED"): void
 }>()
+
+const isConfirmModalOpen = ref(false)
+const selectedVerification = ref<{
+  paymentId: string
+  status: "APPROVED" | "REJECTED"
+} | null>(null)
+
+const selectedVerificationStatus = computed(
+  () => selectedVerification.value?.status ?? null,
+)
+
+const confirmationTitle = computed(() => {
+  if (selectedVerificationStatus.value === "APPROVED") {
+    return "Approve pembayaran?"
+  }
+
+  if (selectedVerificationStatus.value === "REJECTED") {
+    return "Tolak pembayaran?"
+  }
+
+  return "Konfirmasi verifikasi"
+})
+
+const confirmationDescription = computed(() => {
+  if (selectedVerificationStatus.value === "APPROVED") {
+    return "Pembayaran akan disetujui dan customer dapat melanjutkan proses berikutnya."
+  }
+
+  if (selectedVerificationStatus.value === "REJECTED") {
+    return "Pembayaran akan ditolak dan perlu diupload ulang oleh customer."
+  }
+
+  return "Apakah Anda yakin ingin melanjutkan?"
+})
+
+const confirmationActionText = computed(() => {
+  if (selectedVerificationStatus.value === "APPROVED") return "Approve"
+  if (selectedVerificationStatus.value === "REJECTED") return "Tolak"
+  return "Konfirmasi"
+})
+
+const openVerificationModal = (status: "APPROVED" | "REJECTED") => {
+  if (!paymentWithProof.value?.id) return
+
+  selectedVerification.value = {
+    paymentId: paymentWithProof.value.id,
+    status,
+  }
+
+  isConfirmModalOpen.value = true
+}
+
+const confirmVerification = () => {
+  if (!selectedVerification.value) return
+
+  emit(
+    "verify-payment",
+    selectedVerification.value.paymentId,
+    selectedVerification.value.status,
+  )
+  emit(
+    "verifyPayment",
+    selectedVerification.value.paymentId,
+    selectedVerification.value.status,
+  )
+  selectedVerification.value = null
+  isConfirmModalOpen.value = false
+}
 
 const paymentWithProof = computed(() => {
   return props.order.payments?.find((payment) => payment.proofImage) ?? null
