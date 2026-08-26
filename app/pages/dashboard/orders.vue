@@ -191,9 +191,14 @@
                   @click="
                     updateOrderStatus(order.id, nextOrderAction(order)!.status)
                   "
+                  :disabled="isUpdatingOrder && updatingOrderId === order.id"
                   class="rounded-xl border border-blue-200 bg-blue-50/50 px-3 py-1.5 text-xs font-semibold text-blue-600 transition hover:bg-blue-100 cursor-pointer shadow-sm"
                 >
-                  {{ nextOrderAction(order)!.label }}
+                  {{
+                    isUpdatingOrder && updatingOrderId === order.id
+                      ? "Tunggu..."
+                      : nextOrderAction(order)!.label
+                  }}
                 </button>
 
                 <!-- Jika sudah selesai semuanya -->
@@ -298,7 +303,15 @@ const openOrderDrawer = (order: any) => {
   selectedOrder.value = order
 }
 
+const isUpdatingOrder = ref(false)
+const updatingOrderId = ref<string | null>(null)
+
 const updateOrderStatus = async (orderId: string, newStatus: string) => {
+  if (isUpdatingOrder.value) return
+
+  isUpdatingOrder.value = true
+  updatingOrderId.value = orderId
+
   try {
     await $fetch(`/api/dashboard/orders/${orderId}/status`, {
       method: "PATCH",
@@ -316,6 +329,9 @@ const updateOrderStatus = async (orderId: string, newStatus: string) => {
   } catch (error) {
     console.error(error)
     showAlert("error", "Gagal", "Gagal memperbarui status pesanan.")
+  } finally {
+    isUpdatingOrder.value = false
+    updatingOrderId.value = null
   }
 }
 
