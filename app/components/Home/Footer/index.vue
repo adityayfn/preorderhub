@@ -37,14 +37,14 @@
           <h3 class="font-bold text-lg mb-4 text-white">Ikuti Kami</h3>
           <div class="flex gap-3 mb-4">
             <a
-              href="#"
+              href="https://www.instagram.com/preorderhub.id/"
               class="w-10 h-10 bg-pink-600 rounded-full flex items-center justify-center hover:bg-pink-500 transition"
               title="Instagram"
             >
               <Icon name="mdi:instagram" size="20" />
             </a>
             <a
-              href="#"
+              href="https://wa.me/6289675601599"
               class="w-10 h-10 bg-green-600 rounded-full flex items-center justify-center hover:bg-green-500 transition"
               title="WhatsApp"
             >
