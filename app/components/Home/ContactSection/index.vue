@@ -57,7 +57,7 @@ const contactMethods: ContactMethod[] = [
     id: 2,
     title: "Instagram",
     icon: "mdi:instagram",
-    contact: "@adityayfn",
+    contact: "@preorderhub.id",
   },
   {
     id: 3,
