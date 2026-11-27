@@ -105,14 +105,11 @@
           Rincian Ukuran (Size)
         </h3>
         <div
-          v-if="
-            reportData?.summary.sizeBreakdown &&
-            Object.keys(reportData.summary.sizeBreakdown).length > 0
-          "
+          v-if="Object.keys(computedSizeBreakdown).length > 0"
           class="grid grid-cols-2 gap-3"
         >
           <div
-            v-for="(qty, size) in reportData.summary.sizeBreakdown"
+            v-for="(qty, size) in computedSizeBreakdown"
             :key="size"
             class="rounded-xl border border-slate-100 bg-slate-50 p-3 text-center"
           >
@@ -263,6 +260,56 @@ const productsList = computed(() => response.value?.data.products || [])
 
 const { generateVendorPdf } = useVendorPdf()
 
+const calculateSizeSummary = (
+  orders: Array<{ size?: string | null; quantity?: number | null }>,
+) => {
+  const summary: Record<string, number> = {}
+
+  for (const order of orders) {
+    const qty = Number(order.quantity || 0)
+    if (!order.size || qty <= 0) continue
+
+    const sizes = order.size
+      .split(",")
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean)
+
+    if (sizes.length === 0) continue
+
+    // Jika jumlah elemen hasil split sama dengan quantity (misal "L, M, XXL" untuk qty 3, atau "M, M" untuk qty 2)
+    if (sizes.length === qty) {
+      for (const sz of sizes) {
+        summary[sz] = (summary[sz] || 0) + 1
+      }
+    } else if (sizes.length === 1) {
+      // 1 ukuran untuk banyak qty (misal "L" untuk qty 3)
+      summary[sizes[0]] = (summary[sizes[0]] || 0) + qty
+    } else {
+      // Fallback jika jumlah ukuran tidak sama dengan qty
+      const base = Math.floor(qty / sizes.length)
+      let rem = qty % sizes.length
+      for (const sz of sizes) {
+        summary[sz] = (summary[sz] || 0) + base + (rem-- > 0 ? 1 : 0)
+      }
+    }
+  }
+
+  return summary
+}
+
+const computedSizeBreakdown = computed(() => {
+  const orders = reportData.value?.orders || []
+  if (orders.length > 0) {
+    return calculateSizeSummary(
+      orders.map((order: any) => ({
+        size: order.size,
+        quantity: order.quantity,
+      })),
+    )
+  }
+  return reportData.value?.summary.sizeBreakdown || {}
+})
+
 const handleExportPDF = () => {
   if (!reportData.value) return
 
@@ -292,7 +339,7 @@ const handleExportPDF = () => {
     period: currentDate,
     totalOrder: reportData.value.summary.totalOrders,
     totalQty: reportData.value.summary.totalQty,
-    sizes: reportData.value.summary.sizeBreakdown,
+    sizes: computedSizeBreakdown.value,
     colors: reportData.value.summary.colorBreakdown,
     orders: formattedOrders,
   })
