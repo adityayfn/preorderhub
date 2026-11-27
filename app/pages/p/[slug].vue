@@ -221,16 +221,62 @@
 
             <div class="grid gap-4 md:grid-cols-3">
               <div>
-                <label class="mb-1 block text-sm font-medium text-slate-700">
-                  Ukuran
-                </label>
-                <input
-                  v-model="orderForm.size"
-                  type="text"
-                  required
-                  class="w-full rounded-2xl border border-slate-200 px-4 py-3 outline-none transition focus:border-blue-500"
-                  placeholder="Contoh: M"
-                />
+                <div>
+                  <div class="mb-1 flex items-center justify-between text-sm">
+                    <label class="font-medium text-slate-700">Ukuran</label>
+                    <span class="text-xs text-slate-500">
+                      Terpilih: {{ totalSelectedQty }} /
+                      {{ orderForm.quantity || 1 }} pcs
+                    </span>
+                  </div>
+
+                  <div class="flex flex-wrap gap-2">
+                    <div
+                      v-for="sz in availableSizes"
+                      :key="sz"
+                      class="inline-flex items-center rounded-xl border transition"
+                      :class="
+                        (sizeCounts[sz] || 0) > 0
+                          ? 'border-blue-600 bg-blue-50 text-blue-700'
+                          : 'border-slate-200 bg-white text-slate-700'
+                      "
+                    >
+                      <button
+                        type="button"
+                        class="px-3 py-2 text-sm font-semibold cursor-pointer"
+                        @click="addSize(sz)"
+                      >
+                        {{ sz }}
+                        <span
+                          v-if="(sizeCounts[sz] || 0) > 0"
+                          class="ml-1 rounded-full bg-blue-600 px-1.5 py-0.5 text-xs text-white"
+                        >
+                          {{ sizeCounts[sz] }}
+                        </span>
+                      </button>
+
+                      <button
+                        v-if="
+                          orderForm.quantity > 1 && (sizeCounts[sz] || 0) > 0
+                        "
+                        type="button"
+                        class="border-l border-blue-200 px-2 py-2 text-xs font-bold hover:bg-blue-100 cursor-pointer"
+                        title="Kurangi ukuran ini"
+                        @click="removeSize(sz)"
+                      >
+                        −
+                      </button>
+                    </div>
+                  </div>
+
+                  <p class="mt-1.5 text-xs text-slate-500">
+                    Rincian:
+                    {{
+                      formattedSizeSummary ||
+                      "Klik ukuran sesuai jumlah pesanan"
+                    }}
+                  </p>
+                </div>
               </div>
 
               <div>
@@ -415,6 +461,78 @@ const openOrderModal = () => {
 const closeOrderModal = () => {
   isOrderModalOpen.value = false
   orderForm.value = { ...defaultOrderForm }
+}
+
+const availableSizes = ["S", "M", "L", "XL", "XXL"]
+const sizeCounts = ref<Record<string, number>>({})
+
+const totalSelectedQty = computed(() =>
+  Object.values(sizeCounts.value).reduce((sum, n) => sum + n, 0),
+)
+
+const formattedSizeSummary = computed(() => {
+  const entries = Object.entries(sizeCounts.value).filter(([, qty]) => qty > 0)
+  if (entries.length === 0) return ""
+  // Jika semua sama dan jumlahnya sesuai quantity, cukup tampilkan ukuran tersebut atau format ringkas
+  if (entries.length === 1) {
+    const [sz, qty] = entries[0]
+    return qty > 1 ? `${sz} (${qty}x)` : sz
+  }
+  return entries
+    .map(([sz, qty]) => (qty > 1 ? `${sz} (${qty}x)` : sz))
+    .join(", ")
+})
+
+// Format string bersih untuk dikirim ke orderForm.size (misal "M, M" atau "M, L, M")
+const rawSizeString = computed(() => {
+  const list: string[] = []
+  for (const [sz, qty] of Object.entries(sizeCounts.value)) {
+    for (let i = 0; i < qty; i++) list.push(sz)
+  }
+  return list.join(", ")
+})
+
+watch(rawSizeString, (val) => {
+  orderForm.value.size = val
+})
+
+
+// Jika quantity dikurangi manual oleh buyer, pangkas kelebihan ukuran dari akhir
+watch(
+  () => orderForm.value.quantity,
+  (newQty) => {
+    const target = Math.max(1, Number(newQty || 1))
+    let excess = totalSelectedQty.value - target
+    if (excess <= 0) return
+
+    for (const sz of [...availableSizes].reverse()) {
+      const current = sizeCounts.value[sz] || 0
+      if (current > 0) {
+        const reduceBy = Math.min(current, excess)
+        sizeCounts.value[sz] = current - reduceBy
+        excess -= reduceBy
+        if (excess === 0) break
+      }
+    }
+  },
+)
+
+const addSize = (sz: string) => {
+  const target = Math.max(1, Number(orderForm.value.quantity || 1))
+  if (target === 1) {
+    sizeCounts.value = { [sz]: 1 }
+    return
+  }
+  if (totalSelectedQty.value < target) {
+    sizeCounts.value[sz] = (sizeCounts.value[sz] || 0) + 1
+  }
+}
+
+const removeSize = (sz: string) => {
+  const current = sizeCounts.value[sz] || 0
+  if (current > 0) {
+    sizeCounts.value[sz] = current - 1
+  }
 }
 
 const submitOrder = async () => {
