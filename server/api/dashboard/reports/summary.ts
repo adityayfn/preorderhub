@@ -21,7 +21,6 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 401, statusMessage: "Sesi tidak valid" })
     }
 
-    // Ambil data user & ID produknya secara bersamaan (Paralel) untuk efisiensi
     const dbUser = await prisma.user.findUnique({
       where: { email: user.email },
       select: { id: true, status: true, role: true },
@@ -34,113 +33,127 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    // 🛑 2. TENTUKAN FILTER PRODUK (Kecuali Super Admin)
+    // 🛑 2. AMBIL DAFTAR PRODUK & TERAPKAN FILTER PRODUCT ID DARI QUERY
+    const query = getQuery(event)
+    const requestedProductId =
+      typeof query.productId === "string" && query.productId.trim() !== ""
+        ? query.productId.trim()
+        : "all"
+
     const productWhere =
       dbUser.role === "SUPER_ADMIN" ? {} : { userId: dbUser.id }
 
-    // Ambil ID produk milik seller dalam bentuk array of strings langsung
     const sellerProducts = await prisma.product.findMany({
       where: productWhere,
-      select: { id: true },
+      select: { id: true, title: true },
+      orderBy: { createdAt: "desc" },
     })
+
     const sellerProductIds = sellerProducts.map((p) => p.id)
 
-    // Jika seller belum punya produk sama sekali, langsung return 0 agar tidak error query kosong
+    const emptySummary = {
+      totalOrders: 0,
+      totalQuantity: 0,
+      totalRevenue: 0,
+      totalUnpaid: 0,
+      statusBreakdown: {
+        pending: 0,
+        production: 0,
+        ready: 0,
+        shipping: 0,
+        completed: 0,
+        cancelled: 0,
+      },
+      latestOrders: [],
+      productSummaries: [],
+      products: sellerProducts,
+    }
+
     if (sellerProductIds.length === 0) {
+      return { success: true, data: emptySummary }
+    }
+
+    let targetProductIds = sellerProductIds
+
+    if (requestedProductId !== "all") {
+      if (!sellerProductIds.includes(requestedProductId)) {
+        return { success: true, data: emptySummary }
+      }
+      targetProductIds = [requestedProductId]
+    }
+
+    // Ambil seluruh order milik seller agar ringkasan per produk dapat dihitung
+    // sekaligus memastikan history terbaru tidak berubah oleh filter produk.
+    const allOrders = await prisma.order.findMany({
+      where: { productId: { in: sellerProductIds } },
+      include: { product: true },
+      orderBy: { createdAt: "desc" },
+    })
+
+    const targetOrders = allOrders.filter((order) =>
+      targetProductIds.includes(order.productId),
+    )
+
+    const createStatusBreakdown = (orders: typeof allOrders) => ({
+      pending: orders.filter(
+        (order) =>
+          order.orderStatus === "WAITING_PAYMENT" ||
+          order.orderStatus === "WAITING_SETTLEMENT",
+      ).length,
+      production: orders.filter((order) => order.orderStatus === "PRODUCTION")
+        .length,
+      ready: orders.filter((order) => order.orderStatus === "READY").length,
+      shipping: orders.filter((order) => order.orderStatus === "SHIPPING")
+        .length,
+      completed: orders.filter((order) => order.orderStatus === "COMPLETED")
+        .length,
+      cancelled: orders.filter((order) => order.orderStatus === "CANCELLED")
+        .length,
+    })
+
+    const createSummary = (orders: typeof allOrders) => {
+      const activeOrders = orders.filter(
+        (order) => order.orderStatus !== "CANCELLED",
+      )
+
       return {
-        success: true,
-        data: {
-          totalOrders: 0,
-          totalQuantity: 0,
-          totalRevenue: 0,
-          totalUnpaid: 0,
-          statusBreakdown: {
-            pending: 0,
-            production: 0,
-            ready: 0,
-            shipping: 0,
-            completed: 0,
-            cancelled: 0,
-          },
-          latestOrders: [],
-        },
+        totalOrders: orders.length,
+        totalQuantity: activeOrders.reduce(
+          (sum, order) => sum + Number(order.quantity || 0),
+          0,
+        ),
+        totalRevenue: activeOrders.reduce(
+          (sum, order) => sum + Number(order.totalAmount || 0),
+          0,
+        ),
+        totalUnpaid: orders
+          .filter((order) => order.paymentStatus !== "PAID")
+          .reduce((sum, order) => sum + Number(order.remainingAmount || 0), 0),
+        statusBreakdown: createStatusBreakdown(orders),
       }
     }
 
-    const orderFilter = { productId: { in: sellerProductIds } }
+    const targetSummary = createSummary(targetOrders)
 
-    // 🛑 3. JALANKAN QUERY DATABASE SECARA PARALEL (Agregasi & Ambil 5 Data Terbaru)
-    // Ini membuat database menghitung langsung secara native, jauh lebih cepat!
-    const [aggregations, statusGroups, latestOrders, totalOrdersCount] =
-      await Promise.all([
-        // A. Hitung total quantity terjual dan total revenue via database aggregate
-        prisma.order.aggregate({
-          where: orderFilter,
-          _sum: {
-            quantity: true,
-            totalAmount: true,
-            remainingAmount: true,
-          },
-        }),
+    const productSummaries = sellerProducts.map((product) => {
+      const productOrders = allOrders.filter(
+        (order) => order.productId === product.id,
+      )
 
-        // B. Hitung breakdown status langsung dikelompokkan oleh database
-        prisma.order.groupBy({
-          by: ["orderStatus"],
-          where: orderFilter,
-          _count: {
-            orderStatus: true,
-          },
-        }),
-
-        // C. Ambil tepat 5 order terbaru saja (Batasi data sejak awal query)
-        prisma.order.findMany({
-          where: orderFilter,
-          include: { product: true },
-          orderBy: { createdAt: "desc" },
-          take: 5,
-        }),
-
-        // D. Hitung total keseluruhan order
-        prisma.order.count({
-          where: orderFilter,
-        }),
-      ])
-
-    // E. Hitung total sisa tagihan (belum lunas) untuk order yang paymentStatus !== 'PAID'
-    const unpaidAggregation = await prisma.order.aggregate({
-      where: {
-        ...orderFilter,
-        paymentStatus: { not: "PAID" },
-      },
-      _sum: {
-        remainingAmount: true,
-      },
+      return {
+        product,
+        ...createSummary(productOrders),
+      }
     })
-
-    // Mapping hasil breakdown status dari database ke format object UI Anda
-    const statusMap: Record<string, number> = {}
-    statusGroups.forEach((group) => {
-      statusMap[group.orderStatus] = group._count.orderStatus
-    })
-
-    const statusBreakdown = {
-      pending: statusMap["WAITING_PAYMENT"] || 0,
-      production: statusMap["PRODUCTION"] || 0,
-      ready: statusMap["READY"] || 0,
-      shipping: statusMap["SHIPPING"] || 0,
-      completed: statusMap["COMPLETED"] || 0,
-      cancelled: statusMap["CANCELLED"] || 0,
-    }
 
     return {
       success: true,
       data: {
-        totalOrders: totalOrdersCount,
-        totalQuantity: aggregations._sum.quantity || 0,
-        totalRevenue: aggregations._sum.totalAmount || 0,
-        totalUnpaid: unpaidAggregation._sum.remainingAmount || 0,
-        statusBreakdown,
-        latestOrders,
+        ...targetSummary,
+        latestOrders: allOrders.slice(0, 5),
+        orders: targetOrders,
+        products: sellerProducts,
+        productSummaries,
       },
     }
   } catch (error: any) {
